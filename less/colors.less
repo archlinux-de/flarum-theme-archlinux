@@ -1,0 +1,34 @@
+// Shared with www.archlinux.de/src/_bootstrap.scss.
+@arch-primary: #08c;
+@arch-secondary: #333;
+
+@body-bg-light: #f6f9fc;
+@body-bg-dark: #212529;
+@text-color-light: @arch-secondary;
+@text-color-dark: #dee2e6;
+@text-on-dark: #fff;
+@text-on-light: #111;
+@muted-color-light: #495057;
+@muted-color-dark: #ced4da;
+@muted-more-color-light: #666;
+@muted-more-color-dark: #adb5bd;
+@control-bg-light: #e9ecef;
+@control-bg-dark: #343a40;
+@code-color-light: @text-color-light;
+
+// Match the specificity of Flarum's inline loading background.
+[data-theme^=dark] body {
+  background-color: var(--body-bg);
+}
+
+[data-theme=dark] {
+  --link-color: tint(@link-color, 40%);
+}
+
+[data-theme=light-hc] {
+  --link-color: shade(@link-color, 40%);
+}
+
+[data-theme=dark-hc] {
+  --link-color: tint(@link-color, 60%);
+}

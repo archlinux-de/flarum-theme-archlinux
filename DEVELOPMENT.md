@@ -1,4 +1,15 @@
-# Maintaining the Flarum scaffolding
+# Theme maintenance
+
+Prefer Flarum's color variables in `less/colors.less` over selectors that
+depend on component markup. Keep layout rules scoped to the Arch navigation
+and footer.
+
+When updating from `www.archlinux.de`, compare `src/_bootstrap.scss` and
+`internal/ui/layout/base.templ`. Bootstrap supplies the dark defaults.
+Check the computed page background in both modes after Flarum upgrades.
+Its inline loading styles can override the compiled dark background.
+
+## Maintaining the Flarum scaffolding
 
 Run the [Flarum CLI](https://docs.flarum.org/extend/cli/) audit from the repository root.
 
@@ -9,7 +20,7 @@ npx --yes @flarum/cli@3 audit infra --no-interaction
 Review fixes in a disposable copy first. Both `audit infra --fix` and `infra`
 can overwrite local files and leave obsolete files behind.
 
-## Intentional differences from the CLI
+### Intentional differences from the CLI
 
 - The forum initializer needs no `extend.ts`. The generated file imports
   `../common/extend`, which this forum-only extension lacks.

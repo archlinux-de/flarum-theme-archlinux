@@ -26,6 +26,7 @@ final class ArchLinuxThemeTest extends TestCase
         $attributes = $this->attributes($document);
 
         $this->assertStringContainsString('class="arch-navbar__brand" href="/"', $attributes['headerHtml']);
+        $this->assertStringNotContainsString('arch-navbar-toggle', $attributes['headerHtml']);
         $this->assertSame('', $attributes['footerHtml']);
         $this->assertIsString($document->head['favicon']);
         $this->assertStringContainsString('archicon.svg', $document->head['favicon']);
@@ -49,8 +50,11 @@ final class ArchLinuxThemeTest extends TestCase
         $attributes = $this->attributes($document);
         $header = $attributes['headerHtml'];
         $this->assertStringContainsString('href="https://www.archlinux.de/"', $header);
-        $this->assertStringContainsString('is-active" href="/forum" aria-current="page">Forum</a>', $header);
-        $this->assertStringContainsString('href="/a?x=1&amp;y=2">A &amp; B</a>', $header);
+        $this->assertStringContainsString('id="arch-navbar-toggle"', $header);
+        $this->assertStringContainsString('href="/forum" aria-current="page"', $header);
+        $this->assertSame(1, substr_count($header, 'aria-current="page"'));
+        $this->assertStringContainsString('href="/a?x=1&amp;y=2"', $header);
+        $this->assertStringContainsString('>A &amp; B</a>', $header);
         $this->assertStringEndsWith('header', $header);
         $this->assertStringStartsWith('footer', $attributes['footerHtml']);
         $this->assertStringContainsString('href="/impressum">Impressum</a>', $attributes['footerHtml']);
