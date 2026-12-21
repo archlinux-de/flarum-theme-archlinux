@@ -64,6 +64,7 @@ final class ArchLinuxThemeTest extends TestCase
         $this->assertEquals('foo', $document->getForumApiDocument()['data']['attributes']['footerHtml']);
         $this->assertIsString($document->head['favicon']);
         $this->assertStringContainsString('rel="icon"', $document->head['favicon']);
+        $this->assertArrayNotHasKey('manifest', $document->head);
     }
 
     public function testPreservesExistingDocumentContent(): void
@@ -88,6 +89,8 @@ final class ArchLinuxThemeTest extends TestCase
             $this->createStub(FilesystemFactory::class)
         );
 
+        $document->head['manifest'] = '<link rel="manifest" href="/manifest">';
+        $head = $document->head;
         (new ArchLinuxTheme($config, $viewFactory))($document);
 
         $data = $document->getForumApiDocument()['data'];
@@ -97,9 +100,28 @@ final class ArchLinuxThemeTest extends TestCase
         $this->assertSame('themeheader', $attributes['headerHtml']);
         $this->assertSame('footertheme', $attributes['footerHtml']);
         $this->assertSame('/custom.ico', $attributes['faviconUrl']);
-        $this->assertArrayNotHasKey('favicon', $document->head);
+        $this->assertSame($head, $document->head);
         $this->assertSame('#333', $document->meta['theme-color']);
-        $this->assertIsString($document->head['manifest']);
-        $this->assertStringContainsString('manifest.webmanifest', $document->head['manifest']);
+    }
+
+    public function testManifestUsesArchIconAsFallback(): void
+    {
+        $manifest = ArchLinuxTheme::manifest(['short_name' => 'Arch Linux Forum', 'display' => 'standalone']);
+
+        $this->assertSame('Arch Linux Forum', $manifest['short_name']);
+        $this->assertSame('standalone', $manifest['display']);
+        $this->assertSame('#333', $manifest['theme_color']);
+        $this->assertSame([[
+            'src' => '/assets/extensions/archlinux-de-theme-archlinux/archicon.svg',
+            'sizes' => 'any',
+            'type' => 'image/svg+xml',
+        ]], $manifest['icons']);
+    }
+
+    public function testManifestPreservesConfiguredAppIcons(): void
+    {
+        $icons = [['src' => '/assets/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png']];
+
+        $this->assertSame($icons, ArchLinuxTheme::manifest(['icons' => $icons])['icons']);
     }
 }

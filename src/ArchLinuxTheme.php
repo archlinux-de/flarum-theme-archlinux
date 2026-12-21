@@ -19,6 +19,7 @@ use Illuminate\Support\Arr;
 final class ArchLinuxTheme
 {
     private const ASSETS_PATH = '/assets/extensions/archlinux-de-theme-archlinux';
+    private const THEME_COLOR = '#333';
 
     public function __construct(private readonly Config $config, private readonly ViewFactory $factory)
     {
@@ -28,12 +29,7 @@ final class ArchLinuxTheme
     {
         $forumApiDocument = $document->getForumApiDocument();
 
-        Arr::set($document->meta, 'theme-color', '#333');
-        Arr::set(
-            $document->head,
-            'manifest',
-            '<link rel="manifest" href="' . self::ASSETS_PATH . '/manifest.webmanifest">'
-        );
+        $document->meta['theme-color'] = self::THEME_COLOR;
 
         if (!Arr::get($forumApiDocument, 'data.attributes.faviconUrl')) {
             Arr::set(
@@ -62,6 +58,22 @@ final class ArchLinuxTheme
         );
 
         $document->setForumApiDocument($forumApiDocument);
+    }
+
+    /**
+     * @param array<string, mixed> $manifest
+     * @return array<string, mixed>
+     */
+    public static function manifest(array $manifest): array
+    {
+        $manifest['theme_color'] = self::THEME_COLOR;
+        $manifest['icons'] ??= [[
+            'src' => self::ASSETS_PATH . '/archicon.svg',
+            'sizes' => 'any',
+            'type' => 'image/svg+xml',
+        ]];
+
+        return $manifest;
     }
 
     /**
