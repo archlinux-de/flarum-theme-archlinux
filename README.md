@@ -19,8 +19,6 @@ just check
 just check-frontend
 ```
 
-`test` runs the unit test suite.
-
 See [development and scaffolding notes](DEVELOPMENT.md) before refreshing
 Flarum CLI infrastructure or workflows.
 

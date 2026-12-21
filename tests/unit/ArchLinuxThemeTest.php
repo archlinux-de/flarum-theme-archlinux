@@ -7,101 +7,65 @@ use Flarum\Foundation\Config;
 use Flarum\Frontend\Compiler\VersionerInterface;
 use Flarum\Frontend\Driver\TitleDriverInterface;
 use Flarum\Frontend\Document;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
-use Illuminate\Contracts\Support\Renderable;
-use Illuminate\Contracts\View\Factory as ViewFactory;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\View\Compilers\BladeCompiler;
+use Illuminate\View\Engines\CompilerEngine;
+use Illuminate\View\Engines\EngineResolver;
+use Illuminate\View\Factory;
+use Illuminate\View\FileViewFinder;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 
 final class ArchLinuxThemeTest extends TestCase
 {
-    public function testRender(): void
+    public function testRendersDefaultsWithoutArchConfig(): void
     {
-        $config = $this->createMock(Config::class);
-        $config
-            ->expects($this->atLeastOnce())
-            ->method('offsetGet')
-            ->with('arch')
-            ->willReturn([]);
+        $document = $this->render();
+        $attributes = $this->attributes($document);
 
-        $renderer = $this->createMock(Renderable::class);
-        $renderer
-            ->expects($this->atLeastOnce())
-            ->method('render')
-            ->willReturn('foo');
-
-        $viewFactory = $this->createMock(ViewFactory::class);
-        $viewFactory
-            ->expects($this->atLeastOnce())
-            ->method('make')
-            ->willReturn($renderer);
-
-        $forumApiDocument = [];
-        $document = $this->createMock(Document::class);
-        $document
-            ->expects($this->atLeastOnce())
-            ->method('getForumApiDocument')
-            ->willReturnCallback(
-                function () use (&$forumApiDocument) {
-                    return $forumApiDocument;
-                }
-            );
-        $document
-            ->expects($this->atLeastOnce())
-            ->method('setForumApiDocument')
-            ->willReturnCallback(
-                function (array $input) use (&$forumApiDocument) {
-                    $forumApiDocument = $input;
-                }
-            );
-
-        $archLinuxTheme = new ArchLinuxTheme($config, $viewFactory);
-        $archLinuxTheme($document);
-
-        $this->assertIsArray($document->getForumApiDocument()['data']);
-        $this->assertIsArray($document->getForumApiDocument()['data']['attributes']);
-        $this->assertEquals('foo', $document->getForumApiDocument()['data']['attributes']['headerHtml']);
-        $this->assertEquals('foo', $document->getForumApiDocument()['data']['attributes']['footerHtml']);
+        $this->assertStringContainsString('class="arch-navbar__brand" href="/"', $attributes['headerHtml']);
+        $this->assertSame('', $attributes['footerHtml']);
         $this->assertIsString($document->head['favicon']);
-        $this->assertStringContainsString('rel="icon"', $document->head['favicon']);
+        $this->assertStringContainsString('archicon.svg', $document->head['favicon']);
         $this->assertArrayNotHasKey('manifest', $document->head);
+        $this->assertSame('#333', $document->meta['theme-color']);
     }
 
-    public function testPreservesExistingDocumentContent(): void
+    public function testRendersLinksAroundExistingContent(): void
     {
-        $config = new Config(['url' => 'https://forum.archlinux.de']);
-        $renderer = $this->createStub(Renderable::class);
-        $renderer->method('render')->willReturn('theme');
-        $viewFactory = $this->createStub(ViewFactory::class);
-        $viewFactory->method('make')->willReturn($renderer);
-
-        $document = new Document(
-            $viewFactory,
-            ['data' => ['attributes' => [
-                'headerHtml' => 'header',
-                'footerHtml' => 'footer',
-                'faviconUrl' => '/custom.ico',
-            ]]],
-            $this->createStub(ServerRequestInterface::class),
-            $this->createStub(TitleDriverInterface::class),
-            $config,
-            $this->createStub(VersionerInterface::class),
-            $this->createStub(FilesystemFactory::class)
+        $document = $this->render(
+            arch: [
+                'home' => 'https://www.archlinux.de/',
+                'navbar' => ['Forum' => '/forum', 'A & B' => '/a?x=1&y=2'],
+                'navbar_selected' => 'Forum',
+                'footer' => ['Impressum' => '/impressum'],
+            ],
+            attributes: ['headerHtml' => 'header', 'footerHtml' => 'footer', 'faviconUrl' => '/custom.ico'],
+            head: ['manifest' => '<link rel="manifest" href="/manifest">']
         );
 
-        $document->head['manifest'] = '<link rel="manifest" href="/manifest">';
-        $head = $document->head;
-        (new ArchLinuxTheme($config, $viewFactory))($document);
-
-        $data = $document->getForumApiDocument()['data'];
-        $this->assertIsArray($data);
-        $attributes = $data['attributes'];
-        $this->assertIsArray($attributes);
-        $this->assertSame('themeheader', $attributes['headerHtml']);
-        $this->assertSame('footertheme', $attributes['footerHtml']);
+        $attributes = $this->attributes($document);
+        $header = $attributes['headerHtml'];
+        $this->assertStringContainsString('href="https://www.archlinux.de/"', $header);
+        $this->assertStringContainsString('is-active" href="/forum" aria-current="page">Forum</a>', $header);
+        $this->assertStringContainsString('href="/a?x=1&amp;y=2">A &amp; B</a>', $header);
+        $this->assertStringEndsWith('header', $header);
+        $this->assertStringStartsWith('footer', $attributes['footerHtml']);
+        $this->assertStringContainsString('href="/impressum">Impressum</a>', $attributes['footerHtml']);
         $this->assertSame('/custom.ico', $attributes['faviconUrl']);
-        $this->assertSame($head, $document->head);
-        $this->assertSame('#333', $document->meta['theme-color']);
+        $this->assertSame(['manifest' => '<link rel="manifest" href="/manifest">'], $document->head);
+    }
+
+    public function testPreservesFaviconAddedByAnotherExtension(): void
+    {
+        $head = ['favicon' => '<link rel="icon" href="/custom.ico">'];
+
+        $this->assertSame($head, $this->render(head: $head)->head);
+
+        $head = ['favicon-svg' => '<link rel="icon" href="/custom.svg" type="image/svg+xml">'];
+        $this->assertSame($head, $this->render(head: $head)->head);
     }
 
     public function testManifestUsesArchIconAsFallback(): void
@@ -123,5 +87,47 @@ final class ArchLinuxThemeTest extends TestCase
         $icons = [['src' => '/assets/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png']];
 
         $this->assertSame($icons, ArchLinuxTheme::manifest(['icons' => $icons])['icons']);
+    }
+
+    /**
+     * @param array<string, mixed>|null $arch
+     * @param array<string, string> $attributes
+     * @param array<string, string> $head
+     */
+    private function render(?array $arch = null, array $attributes = [], array $head = []): Document
+    {
+        $config = new Config(['url' => 'https://forum.archlinux.de', 'arch' => $arch]);
+        $files = new Filesystem();
+        $blade = new BladeCompiler($files, __DIR__ . '/../.phpunit.cache/views');
+        $engines = new EngineResolver();
+        $engines->register('blade', fn () => new CompilerEngine($blade));
+        $views = new Factory($engines, new FileViewFinder($files, []), $this->createStub(Dispatcher::class));
+        $views->addNamespace('theme-archlinux', __DIR__ . '/../../views');
+
+        $document = new Document(
+            $views,
+            ['data' => ['attributes' => $attributes]],
+            $this->createStub(ServerRequestInterface::class),
+            $this->createStub(TitleDriverInterface::class),
+            $config,
+            $this->createStub(VersionerInterface::class),
+            $this->createStub(FilesystemFactory::class)
+        );
+        $document->head = $head;
+        (new ArchLinuxTheme($config, $views))($document);
+
+        return $document;
+    }
+
+    /** @return array<array-key, string> */
+    private function attributes(Document $document): array
+    {
+        $data = $document->getForumApiDocument()['data'];
+        $this->assertIsArray($data);
+        $attributes = $data['attributes'];
+        $this->assertIsArray($attributes);
+        $this->assertContainsOnlyString($attributes);
+
+        return $attributes;
     }
 }

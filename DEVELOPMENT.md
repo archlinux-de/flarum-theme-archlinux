@@ -1,36 +1,25 @@
-# Local Flarum scaffolding deviations
+# Maintaining the Flarum scaffolding
 
-This extension began with Flarum CLI scaffolding. The following differences are
-intentional and should be preserved when refreshing that infrastructure.
-
-Use this read-only audit before updating scaffolding:
+Run the [Flarum CLI](https://docs.flarum.org/extend/cli/) audit from the repository root.
 
 ```sh
 npx --yes @flarum/cli@3 audit infra --no-interaction
 ```
 
-Do not run `audit infra --fix` or `infra` without reviewing its diff: Flarum
-CLI overwrites generated files and does not remove obsolete ones.
+Review fixes in a disposable copy first. Both `audit infra --fix` and `infra`
+can overwrite local files and leave obsolete files behind.
 
-| Area                     | Deviation                                                                                     | Reason                                                                                                                                                                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend workflow         | `.github/workflows/backend.yml` is local rather than the reusable backend workflow.           | There are no integration tests. The upstream job starts databases and runs setup unconditionally. Local CI runs unit tests on PHP 8.3, 8.4, and 8.5 and PHPStan on 8.5 without a database.                                                                          |
-| Frontend workflow        | The reusable frontend workflow is pinned to `flarum/framework` `2.x`.             | The `2.x` workflow matches the Flarum 2 core and tooling requirements. Composer installation remains necessary because TypeScript reads Flarum typings from `vendor/`. |
-| Backend test scaffolding | No `tests/integration`, fixtures, setup script, or integration PHPUnit configuration is kept. | The extension has no persistence or API behavior to exercise. The former suite discovered zero tests but still required a database. Add integration infrastructure only alongside an actual integration test.                                                       |
-| Just recipes             | Only `test` is exposed.                                                                       | It is the unit suite; separate setup and integration recipes would be dead commands.                                                                                                                                                                                |
-| Ignore files             | Root and JS ignore files differ from CLI output.                                              | Integration temporary files are unnecessary. Built frontend assets and typings are tracked so the frontend workflow can commit them on `main`.                                                                                                                      |
-| Dependabot               | Composer, npm, and Actions updates run weekly; Composer and npm major updates are ignored.    | Routine compatible updates stay automated. Major Flarum/tooling migrations are reviewed deliberately against CLI scaffolding.                                                                                                                                       |
+## Intentional differences from the CLI
 
-The `extra.flarum-cli.modules` metadata keeps `backendTesting` enabled because
-the extension retains Flarum's PHPUnit and PHPStan tooling. That module also
-scaffolds integration-test infrastructure, which this extension intentionally
-does not use.
-
-When refreshing Flarum 2 infrastructure, review each row above and run the
-CLI audit with Flarum CLI 3. Review its output manually.
-
-## References
-
-- [Flarum CLI and infrastructure modules](https://github.com/flarum/cli)
-- [Flarum extension testing](https://docs.flarum.org/extend/testing)
-- [Flarum 2.x frontend workflow](https://raw.githubusercontent.com/flarum/framework/2.x/.github/workflows/REUSABLE_frontend.yml)
+- The forum initializer needs no `extend.ts`. The generated file imports
+  `../common/extend`, which this forum-only extension lacks.
+- TypeScript reads Flarum's declarations from `vendor/`, so the frontend
+  workflow needs Composer. There are no local `src/@types` files to copy.
+- Leave `type_coverage_script` empty. The CLI's suggested coverage tool
+  requires an older TypeScript than Flarum uses.
+- The frontend workflow commits `js/dist` and `js/dist-typings` on pushes
+  to `main`. Exclude both directories from local commits.
+- The local backend workflow runs unit tests and PHPStan without a database.
+  The reusable workflow expects `composer test:setup`, and `flarum/phpstan`
+  boots a test site with SQLite. Add [integration setup](https://docs.flarum.org/extend/testing/)
+  when a test needs it.

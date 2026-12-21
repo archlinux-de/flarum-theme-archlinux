@@ -33,7 +33,9 @@
                 "gitConf": true,
                 "prettier": true,
                 "bundlewatch": false,
+                "frontendTesting": false,
                 "backendTesting": true,
+                "phpstan": true,
                 "editorConfig": true,
                 "styleci": true
             }

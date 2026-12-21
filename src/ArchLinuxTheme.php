@@ -31,12 +31,9 @@ final class ArchLinuxTheme
 
         $document->meta['theme-color'] = self::THEME_COLOR;
 
-        if (!Arr::get($forumApiDocument, 'data.attributes.faviconUrl')) {
-            Arr::set(
-                $document->head,
-                'favicon',
-                '<link rel="icon" href="' . self::ASSETS_PATH . '/archicon.svg" sizes="any" type="image/svg+xml">'
-            );
+        if (!Arr::get($forumApiDocument, 'data.attributes.faviconUrl') && !isset($document->head['favicon-svg'])) {
+            $document->head['favicon'] ??= '<link rel="icon" href="' . self::ASSETS_PATH
+                . '/archicon.svg" sizes="any" type="image/svg+xml">';
         }
 
         $config = $this->getConfig();
@@ -61,8 +58,8 @@ final class ArchLinuxTheme
     }
 
     /**
-     * @param array<string, mixed> $manifest
-     * @return array<string, mixed>
+     * @param array<array-key, mixed> $manifest
+     * @return array<array-key, mixed>
      */
     public static function manifest(array $manifest): array
     {
